@@ -81,20 +81,34 @@ def fit_law():
     plot_roofline(sweep, rows)
 
 def plot_roofline(sweep, rows):
+    palette = {
+        "byte-aligned": "#1f77b4",
+        "fastlanes(transposed)": "#2ca02c",
+        "rle": "#9467bd",
+        "scalar(row-major)": "#e377c2",
+    }
     for mach, g in sweep.groupby("machine"):
-        plt.figure(figsize=(6, 4))
+        fig, ax = plt.subplots(figsize=(6.0, 4.0))
         for strat, gg in g.groupby("strategy"):
             gg = gg.sort_values("b")
-            plt.plot(gg["b"], gg["f"], "o-", label=strat, markersize=4)
+            col = palette.get(strat)
+            (ln,) = ax.plot(gg["b"], gg["f"], "o-", label=strat, markersize=4.8, linewidth=1.6, color=col)
             beta = gg["beta_scan"].iloc[0]
             cb = gg[gg["f"] < 0.55]; src = cb if len(cb) >= 2 else gg
             T = np.median(src["read_gbps"] * 8.0 / src["b"])
             bb = np.linspace(1, 32, 64)
-            plt.plot(bb, np.minimum(1, T * bb / (8 * beta)), "--", alpha=0.5)
-        plt.xlabel("bit-width b"); plt.ylabel("bandwidth fraction f = read_GBps / beta")
-        plt.title(f"Roofline fraction vs bit-width ({mach})\nsolid=measured, dashed=law min(1,T_dec*b/8beta)")
-        plt.legend(fontsize=7); plt.ylim(0, 1.05); plt.grid(alpha=0.3); plt.tight_layout()
-        plt.savefig(f"{R}/fig_roofline_{mach}.png", dpi=110); plt.close()
+            ax.plot(bb, np.minimum(1, T * bb / (8 * beta)), "--", color=ln.get_color(), alpha=0.55, linewidth=1.4)
+        ax.set_xlabel("bit-width b", fontsize=10.2)
+        ax.set_ylabel("bandwidth fraction f = read_GBps / beta", fontsize=10.0)
+        ax.set_title(f"Roofline fraction vs bit-width ({mach})\nsolid=measured, dashed=law min(1,T_dec*b/8beta)", fontsize=10.2)
+        ax.tick_params(labelsize=9.2)
+        ax.set_ylim(0, 1.09); ax.grid(alpha=0.3)
+        if "i9" in mach or "9980" in mach:
+            ax.legend(fontsize=8.8, loc="lower right", bbox_to_anchor=(0.98, 0.13), framealpha=0.95)
+        else:
+            ax.legend(fontsize=8.8, loc="upper left", bbox_to_anchor=(0.02, 0.90), framealpha=0.95)
+        fig.tight_layout()
+        fig.savefig(f"{R}/fig_roofline_{mach}.png", dpi=200); plt.close(fig)
 
 # ---------- H2: branch-free vs branchy crossover band ----------
 def fit_branch():
